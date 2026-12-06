@@ -1,3 +1,4 @@
+import "dotenv/config";
 import express, { type Express } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
@@ -12,6 +13,7 @@ import postRouter from "./routes/post.js";
 import currentUser from "./routes/me.js";
 import pendingPosts from "./routes/pending.js";
 import reports from "./routes/report.js";
+import uploadsRouter from "./routes/uploads.js";
 
 const app: Express = express();
 
@@ -74,11 +76,22 @@ const writeLimiter = rateLimit({
   },
 });
 
+const uploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Too many upload attempts, please try again later.",
+  },
+});
+
 app.use("/api/messages", writeLimiter, messagesRouter);
 app.use("/api/register", registerLimiter, registerRouter);
 app.use("/api/login", authLimiter, loginRouter);
 app.use("/api/logout", logoutRouter);
 
+app.use("/api/uploads", uploadLimiter, uploadsRouter);
 app.use("/api/users", usersRouter);
 app.use("/api/posts", postRouter);
 app.use("/api/auth/me", currentUser);

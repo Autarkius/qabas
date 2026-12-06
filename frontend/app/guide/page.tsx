@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ClipboardCopy, Image as ImageIcon } from "lucide-react";
+import { ClipboardCopy } from "lucide-react";
 
 export const metadata: Metadata = {
   title: "دليل الاستخدام | مدونة قبس",
@@ -37,7 +37,7 @@ const STEPS = [
     number: "04",
     title: "انشر وشارك مقالتك",
     description:
-      "بعد كتابة المقالة ووضع رابط الصورة انقر «نشر المقالة الآن» وستظهر مباشرة في صفحة المقالات — لا انتظار لأي موافقة. يبقى أعلىها وسم «قيد التحقق» حتى يغيّره الأدمن إلى «موثّق».",
+      "بعد كتابة المقالة ورفع صورة الغلاف من جهازك، انقر «نشر المقالة الآن» وستظهر مباشرة في صفحة المقالات — لا انتظار لأي موافقة. يبقى أعلىها وسم «قيد التحقق» حتى يغيّره الأدمن إلى «موثّق».",
     href: "/posts",
     hrefLabel: "تصفح المقالات",
   },

@@ -1,6 +1,12 @@
 "use client";
 
 import { API_BASE_URL, apiFetch } from "@/lib/api";
+import ImageUploader from "@/app/components/main/upload/ImageUploader";
+import {
+  IMAGE_UPLOAD_FOLDERS,
+  uploadImage,
+} from "@/lib/upload";
+import { getErrorMessage } from "@/lib/errors";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -32,8 +38,10 @@ export default function RegisterForm() {
     portfolioUrl: "",
     agreeTerms: false,
     agreeOriginality: false,
-    userImage: "",
   });
+
+  const [profileImageFile, setProfileImageFile] = useState<File | null>(null);
+  const [profilePreview, setProfilePreview] = useState<string | null>(null);
 
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
@@ -91,13 +99,6 @@ export default function RegisterForm() {
       setErrorMessage("يرجى كتابة نبذة تعريفية مختصرة عن الكاتب.");
       return;
     }
-    if (
-      formData.userImage &&
-      !/^https?:\/\/\S+$/i.test(formData.userImage.trim())
-    ) {
-      setErrorMessage("رابط الصورة الشخصية غير صالح.");
-      return;
-    }
     if (!formData.agreeTerms || !formData.agreeOriginality) {
       setErrorMessage("يرجى الموافقة على شروط النشر وميثاق الأصالة المعرفية.");
       return;
@@ -120,7 +121,6 @@ export default function RegisterForm() {
           selectedCategories: formData.selectedCategories,
           agreeTerms: formData.agreeTerms,
           agreeOriginality: formData.agreeOriginality,
-          userImage: formData.userImage.trim() || null,
         }),
       });
 
@@ -133,7 +133,56 @@ export default function RegisterForm() {
         return;
       }
 
-      window.location.href = "/login";
+      const data = await response.json().catch(() => null);
+      const token: string | undefined = data?.token;
+
+      // التسجيل يفتح جلسة تلقائياً، لذلك نستطيع رفع الصورة الشخصية الآن.
+      if (token) {
+        localStorage.setItem("token", token);
+      }
+
+      let imageWarning = "";
+
+      if (profileImageFile && token) {
+        try {
+          const imageUrl = await uploadImage(
+            profileImageFile,
+            IMAGE_UPLOAD_FOLDERS.profile,
+          );
+
+          const profileResponse = await apiFetch(
+            `${API_BASE_URL}/api/users/profile`,
+            {
+              method: "PUT",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userImage: imageUrl }),
+            },
+          );
+
+          if (!profileResponse.ok) {
+            const profileError = await profileResponse.json().catch(() => null);
+            throw new Error(
+              profileError?.error ||
+                profileError?.message ||
+                "تعذر حفظ الصورة الشخصية.",
+            );
+          }
+        } catch (imageError) {
+          imageWarning = getErrorMessage(
+            imageError,
+            "تعذر رفع الصورة الشخصية. حاول لاحقاً.",
+          );
+        }
+      }
+
+      if (imageWarning) {
+        alert(
+          `تم إنشاء الحساب بنجاح، لكن ${imageWarning}\nيمكنك إضافة صورتك لاحقاً من إعدادات الحساب.`,
+        );
+      }
+
+      window.location.href = token ? "/dashboard" : "/login";
     } catch (error) {
       console.error("Network or script error:", error);
       setErrorMessage(
@@ -425,25 +474,16 @@ export default function RegisterForm() {
                     />
                   </div>
 
-                  {/* Profile image URL */}
-                  <div>
-                    <label
-                      htmlFor="userImage"
-                      className="mb-1.5 block text-xs font-semibold text-primary sm:text-sm"
-                    >
-                      الصورة الشخصية (رابط صورة مباشر)
-                    </label>
-                    <input
-                      id="userImage"
-                      type="url"
-                      value={formData.userImage}
-                      onChange={(e) =>
-                        setFormData({ ...formData, userImage: e.target.value })
-                      }
-                      placeholder="https://example.com/photo.jpg"
-                      className="w-full rounded-xl border border-primary/15 bg-primary/5 px-4 py-3 text-sm text-left text-dark placeholder:text-primary/40 focus:border-primary focus:bg-background focus:outline-none transition-all"
-                    />
-                  </div>
+                  {/* Profile image upload */}
+                  <ImageUploader
+                    variant="avatar"
+                    folder={IMAGE_UPLOAD_FOLDERS.profile}
+                    autoUpload={false}
+                    onFileSelected={setProfileImageFile}
+                    onPreviewChange={setProfilePreview}
+                    label="الصورة الشخصية (اختياري)"
+                    hint="ارفع صورة من جهازك وستُحفظ في حسابك بعد إنشاء الحساب مباشرة."
+                  />
                 </div>
               </div>
 
@@ -552,9 +592,9 @@ export default function RegisterForm() {
             <div className="rounded-xl border border-primary/10 bg-background p-5 shadow-xs">
               <div className="flex items-center gap-3.5">
                 <div className="relative flex h-13 w-13 shrink-0 items-center justify-center overflow-hidden rounded-full border border-primary/20 bg-primary text-light font-bold text-lg shadow-sm">
-                  {formData.userImage ? (
+                  {profilePreview ? (
                     <img
-                      src={formData.userImage}
+                      src={profilePreview}
                       alt={formData.name || "صورة الكاتب"}
                       className="h-full w-full object-cover"
                     />

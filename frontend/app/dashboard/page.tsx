@@ -18,16 +18,25 @@ import {
   Mail,
   Briefcase,
   ShieldCheck,
-  Trash2,
-  CheckCircle2,
-  Users,
-  FileText,
-  Clock3,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import MarkdownEditor from "@/app/components/main/editor/MarkdownEditor";
+import ImageUploader from "@/app/components/main/upload/ImageUploader";
+import { IMAGE_UPLOAD_FOLDERS } from "@/lib/upload";
+import { getErrorMessage } from "@/lib/errors";
+
+interface DashboardPost {
+  id: string;
+  title: string;
+  description?: string;
+  content?: string;
+  hashtags?: string[];
+  imageUrl?: string | null;
+  readTime?: number;
+  status?: string;
+}
 
 export default function UserDashboard() {
   interface User {
@@ -49,7 +58,7 @@ export default function UserDashboard() {
   >("my-posts");
 
   const [user, setUser] = useState<User | null>(null);
-  const [posts, setPosts] = useState<any[]>([]);
+  const [posts, setPosts] = useState<DashboardPost[]>([]);
 
   const [formData, setFormData] = useState({
     title: "",
@@ -70,8 +79,14 @@ export default function UserDashboard() {
     userImage: "",
   });
   const [isLoadingProfile, setIsLoadingProfile] = useState(false);
+  const [isUploadingCover, setIsUploadingCover] = useState(false);
+  const [isUploadingEditCover, setIsUploadingEditCover] = useState(false);
+  const [isUploadingInlineImage, setIsUploadingInlineImage] = useState(false);
+  const [isUploadingEditInlineImage, setIsUploadingEditInlineImage] =
+    useState(false);
+  const [isUploadingProfile, setIsUploadingProfile] = useState(false);
   // حالات مودال التعديل (Edit Modal State)
-  const [editingPost, setEditingPost] = useState<any | null>(null);
+  const [editingPost, setEditingPost] = useState<DashboardPost | null>(null);
   const [editFormData, setEditFormData] = useState({
     title: "",
     description: "",
@@ -101,7 +116,7 @@ export default function UserDashboard() {
         const data = await response.json();
         console.log(data);
         setMe(data);
-      } catch (error) {}
+      } catch {}
     };
     fetchingDetails();
   }, []);
@@ -115,6 +130,11 @@ export default function UserDashboard() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (isUploadingCover || isUploadingInlineImage) {
+      alert("انتظر حتى يكتمل رفع الصور قبل نشر المقال.");
+      return;
+    }
 
     const formattedHashtags = formData.hashtags
       .split(",")
@@ -150,8 +170,8 @@ export default function UserDashboard() {
         imageUrl: "",
       });
       setActiveTab("my-posts");
-    } catch (error: any) {
-      alert(`خطأ: ${error.message || error}`);
+    } catch (error) {
+      alert(`خطأ: ${getErrorMessage(error, "فشل نشر المقال")}`);
     }
   };
 
@@ -182,13 +202,13 @@ export default function UserDashboard() {
       }
 
       setPosts((prevPosts) => prevPosts.filter((post) => post.id !== postId));
-    } catch (error: any) {
-      alert(`خطأ أثناء الحذف: ${error.message || error}`);
+    } catch (error) {
+      alert(`خطأ أثناء الحذف: ${getErrorMessage(error, "فشل حذف المقال")}`);
     }
   };
 
   // فتح نافذة التعديل وتعبئة البيانات القائمة
-  const handleOpenEditModal = (post: any) => {
+  const handleOpenEditModal = (post: DashboardPost) => {
     setEditingPost(post);
     setEditFormData({
       title: post.title || "",
@@ -203,6 +223,11 @@ export default function UserDashboard() {
   const handleUpdatePost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingPost) return;
+
+    if (isUploadingEditCover || isUploadingEditInlineImage) {
+      alert("انتظر حتى يكتمل رفع الصور قبل حفظ التعديلات.");
+      return;
+    }
 
     const formattedHashtags = editFormData.hashtags
       .split(",")
@@ -240,8 +265,8 @@ export default function UserDashboard() {
       );
 
       setEditingPost(null);
-    } catch (error: any) {
-      alert(`خطأ أثناء التعديل: ${error.message || error}`);
+    } catch (error) {
+      alert(`خطأ أثناء التعديل: ${getErrorMessage(error, "فشل تحديث المقال")}`);
     }
   };
 
@@ -605,34 +630,30 @@ export default function UserDashboard() {
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        صورة الغلاف (رابط صورة مباشر)
-                      </label>
-                      <input
-                        type="url"
-                        name="imageUrl"
-                        value={formData.imageUrl}
-                        onChange={handleChange}
-                        placeholder="https://example.com/cover.jpg"
-                        className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black/5"
-                      />
-                    </div>
+                  <ImageUploader
+                    variant="cover"
+                    folder={IMAGE_UPLOAD_FOLDERS.cover}
+                    value={formData.imageUrl}
+                    onChange={(url) =>
+                      setFormData((prev) => ({ ...prev, imageUrl: url }))
+                    }
+                    onUploadingChange={setIsUploadingCover}
+                    label="صورة الغلاف"
+                    hint="ارفع صورة من جهازك (JPG أو PNG أو WebP — حتى 10 ميجابايت)."
+                  />
 
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        الوسوم (Hashtags)
-                      </label>
-                      <input
-                        type="text"
-                        name="hashtags"
-                        value={formData.hashtags}
-                        onChange={handleChange}
-                        placeholder="لسانيات, برمجة, ذكاء_اصطناعي (افصل بينها بفصلة)"
-                        className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black/5"
-                      />
-                    </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      الوسوم (Hashtags)
+                    </label>
+                    <input
+                      type="text"
+                      name="hashtags"
+                      value={formData.hashtags}
+                      onChange={handleChange}
+                      placeholder="لسانيات, برمجة, ذكاء_اصطناعي (افصل بينها بفصلة)"
+                      className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black/5"
+                    />
                   </div>
 
                   <div>
@@ -646,15 +667,19 @@ export default function UserDashboard() {
                       onChange={(v) =>
                         setFormData((prev) => ({ ...prev, content: v }))
                       }
+                      onUploadingChange={setIsUploadingInlineImage}
                       required
                     />
                   </div>
 
                   <button
                     type="submit"
-                    className="bg-black text-white px-6 py-2.5 rounded-xl font-medium text-sm hover:bg-gray-800 transition-colors cursor-pointer"
+                    disabled={isUploadingCover || isUploadingInlineImage}
+                    className="bg-black text-white px-6 py-2.5 rounded-xl font-medium text-sm hover:bg-gray-800 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                   >
-                    نشر المقال الآن
+                    {isUploadingCover || isUploadingInlineImage
+                      ? "جارٍ رفع الصورة..."
+                      : "نشر المقال الآن"}
                   </button>
                 </form>
               </div>
@@ -756,6 +781,14 @@ export default function UserDashboard() {
                     className="space-y-4 max-w-lg"
                     onSubmit={async (e) => {
                       e.preventDefault();
+
+                      if (isUploadingProfile) {
+                        alert(
+                          "انتظر حتى يكتمل رفع الصورة الشخصية قبل حفظ التغييرات.",
+                        );
+                        return;
+                      }
+
                       try {
                         const response = await apiFetch(
                           `${API_BASE_URL}/api/users/profile`,
@@ -780,39 +813,48 @@ export default function UserDashboard() {
                           );
                         }
 
-                        const updatedUser = await response.json();
+                        const payload = await response.json();
+                        const updatedUser = payload.user ?? payload;
+
                         alert("تم تحديث الملف الشخصي بنجاح!");
 
-                        setUser((prev: any) => ({ ...prev, ...updatedUser }));
-                        if (updatedUser.userImage) {
-                          setProfileData((prev) => ({
-                            ...prev,
-                            userImage: updatedUser.userImage,
-                          }));
-                        }
-                      } catch (error: any) {
-                        alert(`خطأ أثناء التحديث: ${error.message || error}`);
+                        setMe((prev) =>
+                          prev ? { ...prev, ...updatedUser } : updatedUser,
+                        );
+                        setProfileData((prev) => ({
+                          ...prev,
+                          ...updatedUser,
+                          userImage:
+                            updatedUser.userImage ?? prev.userImage ?? "",
+                        }));
+                        setUser((prev) =>
+                          prev ? { ...prev, ...updatedUser } : prev,
+                        );
+                      } catch (error) {
+                        alert(
+                          `خطأ أثناء التحديث: ${getErrorMessage(
+                            error,
+                            "فشل تحديث البيانات الشخصية",
+                          )}`,
+                        );
                       }
                     }}
                   >
-                    {/* صورة البروفايل (رابط) */}
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        الصورة الشخصية (رابط صورة مباشر)
-                      </label>
-                      <input
-                        type="url"
-                        value={profileData.userImage}
-                        onChange={(e) =>
-                          setProfileData({
-                            ...profileData,
-                            userImage: e.target.value,
-                          })
-                        }
-                        placeholder="https://example.com/photo.jpg"
-                        className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black/5"
-                      />
-                    </div>
+                    {/* صورة البروفايل (رفع مباشر إلى Cloudinary) */}
+                    <ImageUploader
+                      variant="avatar"
+                      folder={IMAGE_UPLOAD_FOLDERS.profile}
+                      value={profileData.userImage}
+                      onChange={(url) => {
+                        setProfileData((prev) => ({ ...prev, userImage: url }));
+                        setMe((prev) =>
+                          prev ? { ...prev, userImage: url } : prev,
+                        );
+                      }}
+                      onUploadingChange={setIsUploadingProfile}
+                      label="الصورة الشخصية"
+                      hint="ارفع صورة من جهازك (JPG أو PNG أو WebP — حتى 10 ميجابايت)."
+                    />
 
                     {/* الاسم الكامل */}
                     <div>
@@ -894,9 +936,10 @@ export default function UserDashboard() {
 
                     <button
                       type="submit"
-                      className="bg-black text-white px-6 py-2.5 rounded-xl font-medium text-sm hover:bg-gray-800 transition-colors cursor-pointer"
+                      disabled={isUploadingProfile}
+                      className="bg-black text-white px-6 py-2.5 rounded-xl font-medium text-sm hover:bg-gray-800 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      حفظ التغييرات
+                      {isUploadingProfile ? "جارٍ رفع الصورة..." : "حفظ التغييرات"}
                     </button>
                   </form>
                 </div>
@@ -953,41 +996,33 @@ export default function UserDashboard() {
                 />
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    صورة الغلاف (رابط صورة مباشر)
-                  </label>
-                  <input
-                    type="url"
-                    value={editFormData.imageUrl}
-                    onChange={(e) =>
-                      setEditFormData({
-                        ...editFormData,
-                        imageUrl: e.target.value,
-                      })
-                    }
-                    placeholder="https://example.com/cover.jpg"
-                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black/5"
-                  />
-                </div>
+              <ImageUploader
+                variant="cover"
+                folder={IMAGE_UPLOAD_FOLDERS.cover}
+                value={editFormData.imageUrl}
+                onChange={(url) =>
+                  setEditFormData((prev) => ({ ...prev, imageUrl: url }))
+                }
+                onUploadingChange={setIsUploadingEditCover}
+                label="صورة الغلاف"
+                hint="ارفع صورة جديدة أو أزل الحالية، ثم احفظ التعديلات."
+              />
 
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    الوسوم (Hashtags)
-                  </label>
-                  <input
-                    type="text"
-                    value={editFormData.hashtags}
-                    onChange={(e) =>
-                      setEditFormData({
-                        ...editFormData,
-                        hashtags: e.target.value,
-                      })
-                    }
-                    className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black/5"
-                  />
-                </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  الوسوم (Hashtags)
+                </label>
+                <input
+                  type="text"
+                  value={editFormData.hashtags}
+                  onChange={(e) =>
+                    setEditFormData({
+                      ...editFormData,
+                      hashtags: e.target.value,
+                    })
+                  }
+                  className="w-full px-4 py-2.5 rounded-xl border border-gray-200 focus:outline-none focus:ring-2 focus:ring-black/5"
+                />
               </div>
 
               <div>
@@ -1003,6 +1038,7 @@ export default function UserDashboard() {
                       content: v,
                     })
                   }
+                  onUploadingChange={setIsUploadingEditInlineImage}
                   required
                 />
               </div>
@@ -1017,9 +1053,12 @@ export default function UserDashboard() {
                 </button>
                 <button
                   type="submit"
-                  className="bg-black text-white px-6 py-2 rounded-xl text-sm font-medium hover:bg-gray-800 transition-colors cursor-pointer"
+                  disabled={isUploadingEditCover || isUploadingEditInlineImage}
+                  className="bg-black text-white px-6 py-2 rounded-xl text-sm font-medium hover:bg-gray-800 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  حفظ التغييرات
+                  {isUploadingEditCover || isUploadingEditInlineImage
+                    ? "جارٍ رفع الصورة..."
+                    : "حفظ التغييرات"}
                 </button>
               </div>
             </form>

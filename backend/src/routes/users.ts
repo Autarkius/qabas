@@ -7,7 +7,6 @@ import { isValidHttpUrl } from "../lib/url.js";
 
 const router = Router();
 
-// GET /api/users - جلب قائمة المستخدمين (للأدمن فقط)
 router.get(
   "/",
   authMiddleWare,
@@ -45,6 +44,40 @@ router.get(
 });
 
 router.get("/cu", authMiddleWare, async (req: AuthRequest, res: Response) => {
+  try {
+    const userId = req.user?.userId;
+
+    if (!userId) {
+      return res.status(401).json({ error: "غير مصرح لك بالوصول لهذا" });
+    }
+
+    const user = await prisma.user.findUnique({
+      where: {
+        id: userId,
+      },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        bio: true,
+        specialization: true,
+        portfolioUrl: true,
+        userImage: true,
+      },
+    });
+
+    if (!user) {
+      return res.status(404).json({ error: "لا يوجد مستخدم بهذا الـ ID" });
+    }
+
+    return res.status(200).json(user);
+  } catch (error) {
+    console.error("Error fetching user profile:", error);
+    return res.status(500).json({ error: "حدث خطأ في السيرفر" });
+  }
+});
+
+router.get("/profile", authMiddleWare, async (req: AuthRequest, res: Response) => {
   try {
     const userId = req.user?.userId;
 

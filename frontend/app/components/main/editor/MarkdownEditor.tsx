@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Bold,
   Code,
@@ -8,13 +8,17 @@ import {
   Heading1,
   Heading2,
   Heading3,
+  ImagePlus,
   Italic,
   Link2,
   List,
   ListOrdered,
+  Loader2,
   Quote,
   Strikethrough,
 } from "lucide-react";
+import { IMAGE_UPLOAD_FOLDERS, uploadImage } from "@/lib/upload";
+import { getErrorMessage } from "@/lib/errors";
 
 interface MarkdownEditorProps {
   value: string;
@@ -23,6 +27,7 @@ interface MarkdownEditorProps {
   required?: boolean;
   name?: string;
   placeholder?: string;
+  onUploadingChange?: (uploading: boolean) => void;
 }
 
 const HEADING_PREFIX = /^#{1,6}\s+/;
@@ -34,8 +39,17 @@ export default function MarkdownEditor({
   required,
   name,
   placeholder = "اكتب نص المقال هنا... استخدم شريط الأدوات أعلاه لتنسيق العناوين والنص",
+  onUploadingChange,
 }: MarkdownEditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const latestValueRef = useRef(value);
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const [imageError, setImageError] = useState("");
+
+  useEffect(() => {
+    latestValueRef.current = value;
+  }, [value]);
 
   const restoreSelection = (start: number, end: number) => {
     requestAnimationFrame(() => {
@@ -134,8 +148,46 @@ export default function MarkdownEditor({
     restoreSelection(urlStart, urlStart + 8);
   };
 
+  const insertImage = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    setImageError("");
+    setIsUploadingImage(true);
+    onUploadingChange?.(true);
+
+    try {
+      const url = await uploadImage(file, IMAGE_UPLOAD_FOLDERS.inline);
+      const currentValue = latestValueRef.current;
+      const el = textareaRef.current;
+      const start = el?.selectionStart ?? currentValue.length;
+      const end = el?.selectionEnd ?? currentValue.length;
+      const alt =
+        file.name
+          .replace(/\.[^./\\]+$/, "")
+          .replace(/[[\]]/g, "")
+          .trim() || "صورة";
+
+      const insert = `\n![${alt}](${url})\n`;
+      const newValue =
+        currentValue.slice(0, start) + insert + currentValue.slice(end);
+      onChange(newValue);
+
+      const caret = start + insert.length;
+      restoreSelection(caret, caret);
+    } catch (error) {
+      setImageError(
+        getErrorMessage(error, "فشل رفع الصورة. حاول مرة أخرى."),
+      );
+    } finally {
+      setIsUploadingImage(false);
+      onUploadingChange?.(false);
+    }
+  };
+
   const btn =
-    "p-1.5 rounded-lg text-gray-500 hover:bg-black hover:text-white transition-colors cursor-pointer flex items-center justify-center";
+    "p-1.5 rounded-lg text-gray-500 hover:bg-black hover:text-white transition-colors cursor-pointer flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed";
 
   return (
     <div className="rounded-xl border border-gray-200 focus-within:ring-2 focus-within:ring-black/5 overflow-hidden bg-white">
@@ -176,6 +228,20 @@ export default function MarkdownEditor({
         <button type="button" title="رابط" className={btn} onMouseDown={(e) => e.preventDefault()} onClick={insertLink}>
           <Link2 size={16} />
         </button>
+        <button
+          type="button"
+          title="إدراج صورة من جهازك"
+          className={btn}
+          disabled={isUploadingImage}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => imageInputRef.current?.click()}
+        >
+          {isUploadingImage ? (
+            <Loader2 size={16} className="animate-spin" />
+          ) : (
+            <ImagePlus size={16} />
+          )}
+        </button>
 
         <span className="mx-1 h-5 w-px bg-gray-300" />
 
@@ -189,6 +255,21 @@ export default function MarkdownEditor({
           <ListOrdered size={16} />
         </button>
       </div>
+
+      <input
+        ref={imageInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif,image/avif"
+        className="hidden"
+        tabIndex={-1}
+        onChange={insertImage}
+      />
+
+      {imageError && (
+        <p className="border-b border-red-100 bg-red-50 px-3 py-1.5 text-[11px] font-medium text-red-600">
+          {imageError}
+        </p>
+      )}
 
       <textarea
         ref={textareaRef}
