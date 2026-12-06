@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import RegisterForm from "./RegisterForm";
 
 export const metadata: Metadata = {
-  title: "سجل معنا ككاتب | مدونة قبس",
+  title: "سجل معنا ككاتب",
   description:
     "انضم إلى مجتمع الكتاب والباحثين في مدونة قبس وشارك أبحاثك ومقالاتك مع آلاف القراء في بيئة معرفية رصينة.",
 };

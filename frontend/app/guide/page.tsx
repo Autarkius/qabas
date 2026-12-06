@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ClipboardCopy } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "دليل الاستخدام | مدونة قبس",
+  title: "دليل الاستخدام",
   description:
     "دليل بسيط خطوة بخطوة يشرح كيف تنشئ حسابك، تكتب مقالتك، وتنشرها على منصة قبس المعرفية.",
 };

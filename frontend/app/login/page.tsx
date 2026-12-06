@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import LoginForm from "./LoginForm";
 
 export const metadata: Metadata = {
-  title: "تسجيل الدخول | مدونة قبس",
+  title: "تسجيل الدخول",
   description: "سجل الدخول إلى حسابك في منصة قبس لمتابعة نشر وإدارة مقالاتك.",
 };
 
